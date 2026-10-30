@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "iris-safety-evals"
+version = "0.1.0"
+description = "IRIS safety evaluations for Inspect AI"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.12"
+# Uses required model roles and metrics over unreduced epoch scores.
+dependencies = ["inspect-ai>=0.3.286", "datasets>=2.16"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "pyright[nodejs]"]
+
+[project.entry-points.inspect_ai]
+iris_safety_evals = "iris_safety_evals.task"
+
+[tool.hatch.build.targets.wheel]
+sources = ["src"]
+packages = ["src/iris_safety_evals"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src",
+  "/tests",
+  "/pyproject.toml",
+  "/README.md",
+  "/LICENSE",
+  "/NOTICE",
+]
+exclude = ["**/BUILD", "**/BUILD.bazel", "**/OWNERS", "**/__pycache__/**"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["*_test.py", "test_*.py"]
+addopts = "-q --import-mode=importlib"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+include = ["src", "tests"]
+extraPaths = ["src"]
