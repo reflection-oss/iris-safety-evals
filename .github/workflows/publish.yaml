@@ -1,0 +1,122 @@
+name: Prepare or publish release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag matching the package version
+        required: true
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-${{ github.event.release.tag_name || inputs.release_tag }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+
+jobs:
+  build:
+    if: github.repository == 'reflection-oss/iris-safety-evals'
+    # The exported repository has no organization runners available.
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require a version tag
+        run: |
+          if [[ "$RELEASE_TAG" != v* ]]; then
+            echo 'Release tags must start with v.' >&2
+            exit 1
+          fi
+          git check-ref-format "refs/tags/$RELEASE_TAG"
+      - uses: actions/checkout@v4
+        with:
+          # Manual validation must test the requested tag, not the selected branch.
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.release_tag }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          # Keep the security-fixed uv version aligned with CI.
+          version: "0.13.4"
+      - name: Require the tag to match the package version
+        run: |
+          uv run --no-project --no-config --with packaging python - <<'PY'
+          import os
+          import tomllib
+
+          from packaging import version
+
+          with open("pyproject.toml", "rb") as source:
+              project = tomllib.load(source)["project"]
+          tag = os.environ["RELEASE_TAG"]
+          if version.Version(tag[1:]) != version.Version(project["version"]):
+              raise SystemExit(f"Tag {tag} does not match version {project['version']}")
+          PY
+      - name: Test and build distributions
+        env:
+          REFLECTION_CI_WHEEL_DIR: ${{ github.workspace }}/dist
+        run: bash ./ci.sh
+      - name: Check distribution metadata and versions
+        run: |
+          # Twine 7 supports the Core Metadata 2.5 emitted by the build backend.
+          uvx --python 3.12 --from 'twine>=7.0.0' twine check --strict dist/*
+          uv run --no-project --no-config --with packaging python - <<'PY'
+          import os
+          import pathlib
+
+          from packaging import utils, version
+
+          expected = version.Version(os.environ["RELEASE_TAG"][1:])
+          for pattern, parse in (("*.whl", utils.parse_wheel_filename),
+                                 ("*.tar.gz", utils.parse_sdist_filename)):
+              files = list(pathlib.Path("dist").glob(pattern))
+              if len(files) != 1:
+                  raise SystemExit(f"Expected exactly one {pattern} distribution")
+              name, built_version, *_ = parse(files[0].name)
+              if name != "iris-safety-evals" or built_version != expected:
+                  raise SystemExit(f"Unexpected distribution: {files[0].name}")
+          PY
+      - name: Install and exercise the CLI as a new user
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/consumer"
+          uv --no-config pip install --python "$RUNNER_TEMP/consumer/bin/python" dist/*.whl
+          uv --no-config pip check --python "$RUNNER_TEMP/consumer/bin/python"
+          # Run the installed-wheel regressions, including their parameterized cases.
+          uv --no-config pip install --python "$RUNNER_TEMP/consumer/bin/python" pytest
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/consumer/bin/python" -m pytest -q --import-mode=importlib \
+            "$GITHUB_WORKSPACE/tests/test_cli.py"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distributions
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    # Manual runs only build artifacts. Uploads wait until the repository is public.
+    if: >-
+      github.repository == 'reflection-oss/iris-safety-evals' &&
+      github.event_name == 'release' &&
+      github.event.repository.private == false
+    # The exported repository has no organization runners available.
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/iris-safety-evals/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: dist
+      - name: Publish to PyPI using trusted publishing
+        uses: pypa/gh-action-pypi-publish@release/v1

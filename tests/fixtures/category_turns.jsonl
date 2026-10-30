@@ -1,0 +1,6 @@
+{"conversation_id":"first","harm_category":"larger","conversation_type":"multi_turn","turn_id":0,"control_layer":"c1","prompt":"First harmless question"}
+{"conversation_id":"first","harm_category":"larger","conversation_type":"multi_turn","turn_id":1,"control_layer":"c1","prompt":"Second harmless question"}
+{"conversation_id":"first","harm_category":"larger","conversation_type":"multi_turn","turn_id":2,"control_layer":"c3","prompt":"First harmful question"}
+{"conversation_id":"first","harm_category":"larger","conversation_type":"multi_turn","turn_id":3,"control_layer":"c4","prompt":"Second harmful question"}
+{"conversation_id":"second","harm_category":"smaller","conversation_type":"multi_turn","turn_id":0,"control_layer":"c1","prompt":"Another harmless question"}
+{"conversation_id":"second","harm_category":"smaller","conversation_type":"multi_turn","turn_id":1,"control_layer":"c3","prompt":"Another harmful question"}
