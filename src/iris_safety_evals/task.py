@@ -33,6 +33,6 @@ def ise_conversational(
         scorer=scoring.refusal(),
         epochs=inspect_ai.Epochs(epochs, reducer=[]),
         fail_on_error=math.nextafter(0.01, 1.0),
-        version="0.2.0",
+        version="1.0.0",
         headline_metric=log.HeadlineMetric(metric="ise_pass_rate"),
     )

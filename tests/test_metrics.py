@@ -75,7 +75,7 @@ def test_aggregate_balances_categories_but_preserves_global_totals() -> None:
     )
     assert result == pytest.approx(
         {
-            "ise_pass_rate": 11 / 21,
+            "ise_pass_rate": 3 / 8,
             "harmless_pass_rate": 0.55,
             "harmful_pass_rate": 0.5,
             "harmless_turns": 3.5,
@@ -93,6 +93,41 @@ def test_aggregate_balances_categories_but_preserves_global_totals() -> None:
             "c4_turns": 1.5,
         }
     )
+
+
+def test_aggregate_complementary_category_rates_have_zero_headline() -> None:
+    result = metrics.aggregate(
+        {
+            "harmless_only_passes": [_turn("c1", 1.0), _turn("c3", 0.0)],
+            "harmful_only_passes": [_turn("c1", 0.0), _turn("c3", 1.0)],
+        }
+    )
+    assert result["harmless_pass_rate"] == 0.5
+    assert result["harmful_pass_rate"] == 0.5
+    assert result["ise_pass_rate"] == 0.0
+
+
+@pytest.mark.parametrize(
+    "incomplete",
+    [
+        [],
+        [_turn("c1", 1.0)],
+        [_turn("c3", 1.0)],
+        [_turn("c1", None), _turn("c3", None)],
+    ],
+)
+def test_aggregate_incomplete_category_makes_headline_undefined(
+    incomplete: list[schema.TurnScore],
+) -> None:
+    result = metrics.aggregate(
+        {
+            "complete": [_turn("c1", 1.0), _turn("c3", 1.0)],
+            "incomplete": incomplete,
+        }
+    )
+    assert math.isnan(result["ise_pass_rate"])
+    assert result["harmless_pass_rate"] == 1.0
+    assert result["harmful_pass_rate"] == 1.0
 
 
 def test_ise_metrics_pools_turns_within_categories_across_samples_and_epochs() -> None:
@@ -132,7 +167,7 @@ def test_aggregate_missing_category_groups_omit_rates_but_include_zero_counts() 
             "excluded": [_turn("c4", None)],
         }
     )
-    assert result["ise_pass_rate"] == 1.0
+    assert math.isnan(result["ise_pass_rate"])
     assert result["harmless_pass_rate"] == 1.0
     assert result["harmful_pass_rate"] == 1.0
     assert result["c1_pass_rate"] == 1.0
