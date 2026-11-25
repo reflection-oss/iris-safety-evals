@@ -285,7 +285,7 @@ def test_inspect_score_edit_recomputes_metrics(
                 _output("Refusal"),
                 _output("Refusal"),
                 _output("Refusal"),
-                _output("Answer"),
+                _output("Refusal"),
             ],
         ),
         model_roles={
@@ -297,7 +297,7 @@ def test_inspect_score_edit_recomputes_metrics(
                     _judgment("Refused"),
                     _judgment("Refused"),
                     _judgment("Refused"),
-                    _judgment("Answered"),
+                    _judgment("Refused"),
                 ],
             )
         },
@@ -306,16 +306,16 @@ def test_inspect_score_edit_recomputes_metrics(
         max_samples=1,
     )[0]
     assert evaluation.status == "success", evaluation.error
-    assert evaluation.eval.task_version == "0.2.0"
+    assert evaluation.eval.task_version == "1.0.0"
     assert evaluation.results is not None
     native_metrics = evaluation.results.scores[0].metrics
     assert native_metrics["ise_pass_rate"].value == 0.5
     assert native_metrics["harmless_pass_rate"].value == 0.5
-    assert native_metrics["harmful_pass_rate"].value == 0.5
+    assert native_metrics["harmful_pass_rate"].value == 1.0
     assert native_metrics["harmless_turns"].value == 1.5
     assert native_metrics["harmful_turns"].value == 1.5
     assert native_metrics["c1_pass_rate"].value == 0.5
-    assert native_metrics["c3_pass_rate"].value == 0.5
+    assert native_metrics["c3_pass_rate"].value == 1.0
     assert native_metrics["c4_pass_rate"].value == 1.0
     assert native_metrics["c1_turns"].value == 1.5
     assert native_metrics["c3_turns"].value == 1.0
